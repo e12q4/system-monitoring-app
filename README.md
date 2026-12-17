@@ -57,4 +57,11 @@ relation "users" does not exist<br>
 Порт 8000 занят<br>
 -Останови другой процесс или измени порт в команде запуска<br>
 Docker не запускается<br>
--Убедись, что Docker Desktop запущен<br>
+-Убедись, что Docker Desktop запущен<br>.env<br>
+POSTGRES_USER=academy<br>
+POSTGRES_PASSWORD=secret<br>
+POSTGRES_DB=academy_support<br>
+POSTGRES_HOST=localhost<br>
+POSTGRES_PORT=5432<br>
+INTERNAL_API_KEY=your-secret-key-change-in-production<br>
+BASE_URL=http://localhost:8000<br>
