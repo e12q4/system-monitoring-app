@@ -21,7 +21,7 @@
 - **База данных**: PostgreSQL 16 + SQLAlchemy (Async) + Alembic/чистые SQL миграции
 - **Валидация**: Pydantic v2
 - **Контейнеризация**: Docker, Docker Compose
-- 
+  
 ### 1. Клонирование
 ```
 git clone -b feature/backend-api https://github.com/e12q4/system-monitoring-app.git
