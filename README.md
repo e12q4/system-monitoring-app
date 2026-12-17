@@ -1,6 +1,6 @@
 ### 1. Клонирование
 ```
-git clone https://github.com/ТВОЙ_ЛОГИН/academy-support-backend.git
+git clone -b feature/backend-api https://github.com/e12q4/system-monitoring-app.git
 cd academy-support-backend
 ```
 ### 2. Создание окружения и установка зависимостей
