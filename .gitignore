@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+ENV/
+*.egg-info/
+dist/
+build/
+
+# Переменные окружения (ПАРОЛИ НЕ КОММИТИМ!)
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Docker
+.docker/
+
+# Загрузки (файлы пользователей)
+uploads/
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Логи
+*.log
+logs/
+
+# Node (если вдруг появится)
+node_modules/
+.next/
+
+# Временные файлы
+*.tmp
+*.temp
