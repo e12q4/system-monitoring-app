@@ -1,0 +1,82 @@
+Table users {
+  id int [pk, increment]
+  first_name varchar(100)
+  last_name varchar(100)
+  role user_role
+  group_name varchar(50)
+  telegram_id varchar(50) [unique, note: 'ID в Telegram']
+  max_id varchar(50) [unique, note: 'ID в Max']
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table auth_tokens {
+  id int [pk, increment]
+  token varchar(64) [unique, note: 'UUID или 6-значный код']
+  user_id int
+  provider auth_provider
+  status auth_token_status
+  messenger_user_id varchar(50)
+  expires_at timestamp
+  confirmed_at timestamp
+  created_at timestamp
+}
+
+Table rooms {
+  id int [pk, increment]
+  number varchar(20) [unique]
+  floor int
+  svg_coords jsonb [note: 'Координаты полигона для SVG']
+  status_color room_status_color
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table workstations {
+  id int [pk, increment]
+  room_id int
+  label varchar(50)
+  pos_x double
+  pos_y double
+  status workstation_status
+  specs jsonb [note: 'Характеристики для ИИ']
+  qr_token varchar(64) [unique]
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table tickets {
+  id int [pk, increment]
+  author_id int
+  room_id int
+  description text
+  status ticket_status
+  priority ticket_priority
+  ai_summary text
+  ai_advice_shown boolean
+  resolved_at timestamp
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table ticket_workstations {
+  ticket_id int
+  workstation_id int
+}
+
+Table attachments {
+  id int [pk, increment]
+  ticket_id int
+  file_url varchar(500)
+  file_type attachment_type
+  file_size int
+  created_at timestamp
+}
+
+Ref: auth_tokens.user_id > users.id
+Ref: workstations.room_id > rooms.id
+Ref: tickets.author_id > users.id
+Ref: tickets.room_id > rooms.id
+Ref: ticket_workstations.ticket_id > tickets.id
+Ref: ticket_workstations.workstation_id > workstations.id
+Ref: attachments.ticket_id > tickets.id
