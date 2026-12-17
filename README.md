@@ -1,151 +1,265 @@
-# Система мониторинга неисправностей академии
+# 🔌 Подключение к базе данных
 
-Единое прогрессивное веб-приложение (**PWA**) для быстрого сбора, локализации, первичной ИИ-диагностики и отслеживания заявок о технических неисправностях в компьютерных классах академии.
+## Connection String
 
----
+**Локально (для разработки):**
+```
+postgresql://academy:secret@localhost:5432/academy_support
+```
 
-## 📋 Оглавление
+**В Docker-сети (из Next.js):**
+```
+postgresql://academy:secret@db:5432/academy_support
+```
 
-- [Какую проблему мы решаем](#-какую-проблему-мы-решаем)
-- [Что мы создаём и как это работает](#-что-мы-создаём-и-как-это-работает)
-- [Архитектура системы](#-архитектура-системы)
-- [Описание сервисов и модулей](#-описание-сервисов-и-модулей)
-- [Ключевые технические сценарии](#-ключевые-технические-сценарии)
-- [Технологический стек](#-технологический-стек)
-- [Безопасность и отказоустойчивость](#-безопасность-и-отказоустойчивость)
+**Переменные для `.env`:**
+```bash
+DATABASE_URL=postgresql://academy:secret@db:5432/academy_support
+```
 
----
-
-## Какую проблему мы решаем
-
-В компьютерных классах академии регулярно возникают технические неполадки: не включается монитор, пропал интернет, сломалась периферия или не запускается необходимое для пары ПО.
-
-Раньше информация о поломках доходила до системного администратора хаотично — через устные просьбы студентов, разрозненные сообщения в личных чатах или терялась вовсе. В результате рабочие места простаивают, администратор тратит время на уточнение деталей («в какой аудитории?», «какой именно компьютер?»), а учебный процесс срывается.
+>  Боты (Telegram/Max) **не подключаются к БД напрямую** — только через REST API Next.js.
 
 ---
 
-## 💡 Что мы создаём и как это работает
+##  Таблицы
 
-Мы создаём единый портал (работает как сайт в браузере и устанавливается как приложение на смартфон) с интерактивной картой академии, QR-навигацией по рабочим местам, умным ИИ-ассистентом на базе **Qwen** и мгновенными уведомлениями в мессенджеры.
+| Таблица | Назначение |
+|---------|------------|
+| `users` | Профили пользователей + привязка к Telegram/Max |
+| `auth_tokens` | Временные токены авторизации (живут 5 мин) |
+| `rooms` | Аудитории на карте |
+| `workstations` | Компьютеры в аудиториях |
+| `tickets` | Заявки о неисправностях |
+| `ticket_workstations` | Связь M:N (заявка ↔ ПК) |
+| `attachments` | Вложения (в БД только путь к файлу) |
 
-### Пользовательский путь (User Flow)
+---
 
-1. **Беспарольный вход в 2 клика:** Студент или преподаватель открывает портал с ПК или смартфона и авторизуется через **Telegram** или **Max** (по диплинку или 6-значному коду). Придумывать и запоминать пароли не нужно.
-2. **Интерактивная карта академии:** Открывается план этажей, где каждая аудитория подсвечена статусом в реальном времени:
-   - 🟢 **Зелёный** — все рабочие места исправны
-   - 🟡 **Жёлтый** — есть мелкие неполадки или открытые некритичные заявки
-   - 🔴 **Красный** — критическое число неисправностей (от 3 ПК или поломка ключевого оборудования аудитории)
-3. **Выбор проблемного места:** Пользователь открывает схему аудитории и кликает по одному или нескольким сломанным ПК — либо просто сканирует **QR-код** на мониторе камерой телефона.
-4. **Умная диагностика (ИИ-помощник Qwen):** Перед отправкой заявки локальная нейросеть анализирует текст проблемы с учётом характеристик конкретного компьютера:
-   - Если проблема решается за минуту (например, переполнен диск `C:`, нужно сохранить проект на диск `D:` или сбились настройки программы), ИИ сразу выдаёт пошаговую инструкцию пользователю.
-   - Если поломка аппаратная или нужны права администратора, ИИ превращает сумбурное описание в чёткую техническую сводку и определяет приоритет.
-5. **Мгновенная реакция сисадмина:** Администратор получает структурированное уведомление в Telegram или Max с номером аудитории, меткой ПК, фото/видео и кнопками смены статуса. После починки статус заявки закрывается, а цвет аудитории на карте автоматически обновляется.
+## 🏷 ENUM типы
 
-
-## Архитектура системы
-
-Проект разделён на два контура в инфраструктуре академии:
-
-1. **Основной локальный сервер академии (Debian):** размещает все пользовательские и инфраструктурные сервисы в изолированной Docker-сети (`academy_net`).
-2. **Выделенный GPU-сервер (локальная сеть / WireGuard):** отвечает исключительно за инференс локальной языковой модели **Qwen** и доступен только бэкенду основного сервера.
-
-```text
-[ Пользователь (Браузер / PWA на смартфоне) ]
-                     │ HTTPS (443)
-                     ▼
-        ┌─────────────────────────┐
-        │   Nginx (Reverse Proxy) │ ──► Раздача статики (/uploads)
-        └────────────┬────────────┘
-                     │
-                     ▼
-        ┌─────────────────────────┐         ┌───────────────────────────┐
-        │   Next.js (Web + API)   │ ◄─────► │  Сервер с Qwen (GPU/LLM)  │
-        └───┬────────┬────────┬───┘  HTTP   └───────────────────────────┘
-            │        │        │    (локальная сеть)
-   ┌────────┘        │        └────────┐
-   ▼                 ▼                 ▼
-[PostgreSQL]    [Telegram-бот]     [Max-бот]
-   (БД)         (Auth & Notify)  (Auth & Notify)
+```typescript
+type UserRole = 'student' | 'teacher' | 'admin';
+type TicketStatus = 'new' | 'in_progress' | 'resolved';
+type WorkstationStatus = 'ok' | 'warning' | 'broken';
+type RoomStatusColor = 'green' | 'yellow' | 'red';
+type AuthProvider = 'telegram' | 'max';
+type AuthTokenStatus = 'pending' | 'confirmed' | 'expired';
+type AttachmentType = 'image' | 'video';
+type TicketPriority = 'normal' | 'critical';
 ```
 
 ---
 
-## 🧩 Описание сервисов и модулей
+##  Ключевые поля
 
-### 1. Веб-сервис / PWA (Next.js — Frontend + REST API)
+### `users`
+| Поле | Тип | Note |
+|------|-----|------|
+| id | SERIAL | PK |
+| first_name, last_name | VARCHAR(100) | |
+| role | user_role | по умолчанию 'student' |
+| group_name | VARCHAR(50) | NULL для teacher/admin |
+| telegram_id | VARCHAR(50) | UNIQUE |
+| max_id | VARCHAR(50) | UNIQUE |
 
-Единое приложение для десктопов и мобильных устройств (поддерживает установку на главный экран смартфона через `manifest.json` и работу с камерой для сканирования QR-кодов и съёмки фото/видео).
+### `auth_tokens`
+| Поле | Тип | Note |
+|------|-----|------|
+| token | VARCHAR(64) | UNIQUE, UUID или 6-значный код |
+| user_id | INTEGER | FK → users.id |
+| provider | auth_provider | 'telegram' \| 'max' |
+| status | auth_token_status | pending → confirmed |
+| messenger_user_id | VARCHAR(50) | ID в мессенджере |
+| expires_at | TIMESTAMPTZ | Срок жизни 5 минут |
 
-- **Frontend:** интерактивная SVG/Canvas-карта этажей, план расстановки компьютеров с мультивыбором, встроенный QR-сканер, модальное окно советов ИИ, форма загрузки медиафайлов с предпросмотром и панель администратора с фильтрацией заявок.
-- **Backend (API):** проверка JWT-сессий и ролей (`student`, `teacher`, `admin`), управление заявками, автоматический пересчёт цветовых статусов аудиторий, проксирование запросов к Qwen и отправка вебхуков ботам.
+### `rooms`
+| Поле | Тип | Note |
+|------|-----|------|
+| number | VARCHAR(20) | UNIQUE, например "301" |
+| floor | INTEGER | |
+| svg_coords | JSONB | Полигон для SVG-карты |
+| status_color | room_status_color | Пересчитывается вручную |
 
-### 2. База данных (PostgreSQL)
+### `workstations`
+| Поле | Тип | Note |
+|------|-----|------|
+| room_id | INTEGER | FK → rooms.id |
+| label | VARCHAR(50) | "PC-01" |
+| pos_x, pos_y | DOUBLE PRECISION | Координаты на схеме |
+| status | workstation_status | ok/warning/broken |
+| specs | JSONB | Характеристики для ИИ |
+| qr_token | VARCHAR(64) | UNIQUE, для QR-кода |
 
-Реляционное хранилище всех данных системы:
+### `tickets`
+| Поле | Тип | Note |
+|------|-----|------|
+| author_id | INTEGER | FK → users.id |
+| room_id | INTEGER | FK → rooms.id |
+| description | TEXT | |
+| status | ticket_status | new/in_progress/resolved |
+| priority | ticket_priority | normal/critical |
+| ai_summary | TEXT | Резюме от ИИ |
+| ai_advice_shown | BOOLEAN | Показывали ли совет |
+| resolved_at | TIMESTAMPTZ | |
 
-- профили пользователей и их привязки к аккаунтам Telegram / Max
-- структура этажей, аудиторий и координаты каждого ПК на схеме
-- паспорта рабочих мест (specs в формате `JSONB`: ОС, процессор, ОЗУ, диски, установленное ПО) и токены QR-кодов
-- история заявок, ИИ-резюме, статусы выполнения и ссылки на медиафайлы
+### `attachments`
+| Поле | Тип | Note |
+|------|-----|------|
+| ticket_id | INTEGER | FK → tickets.id |
+| file_url | VARCHAR(500) | `/uploads/tickets/105/photo1.jpg` |
+| file_type | attachment_type | image/video |
+| file_size | INTEGER | В байтах |
 
-### 3. Telegram-бот (Python + aiogram + FastAPI)
-
-Работает в режиме long polling (не требует открытия входящих портов из интернета) и поднимает внутренний HTTP-сервер (`POST /notify`):
-
-- **Авторизация:** обрабатывает команду `/start <auth_token>` и подтверждает личность пользователя на бэкенде.
-- **Оповещения:** отправляет в чат/группу сисадминов карточку поломки с деталями, медиафайлами и inline-кнопками «Взять в работу» / «Решено».
-
-### 4. Max-бот (Python + FastAPI)
-
-Альтернативный канал входа и уведомлений для пользователей мессенджера Max. Реализован по идентичным JSON-контрактам с Telegram-ботом — бэкенд работает с обоими ботами единообразно.
-
-### 5. Модуль ИИ-ассистента (Qwen 2.5 Instruct)
-
-Локальная языковая модель, развёрнутая на отдельном GPU-сервере академии через vLLM или Ollama (OpenAI-совместимый API):
-
-- перехватывает черновик жалобы до её финальной отправки
-- сопоставляет текст пользователя с реальными характеристиками выбранного ПК из БД
-- возвращает структурированный JSON: либо пошаговую инструкцию для самостоятельного исправления (`self_fix`), либо нормализованное техническое описание и уровень критичности для сисадмина (`create_ticket`)
-
-### 6. Инфраструктура и DevOps (Debian, Docker, Nginx)
-
-- **Docker Compose:** объединяет все сервисы в сеть `academy_net`, управляет порядком запуска через `healthcheck` и перезапускает контейнеры при сбоях (`restart: unless-stopped`).
-- **Nginx:** единая точка входа, терминация SSL (HTTPS обязателен для PWA и доступа к камере смартфона), ограничение размера загружаемых файлов (60M для видео) и прямая раздача статики из директории `/uploads/`.
-
----
-
-## ⚙️ Ключевые технические сценарии
-
-### Авторизация через ботов (Magic Link / Одноразовый код)
-
-1. Пользователь нажимает на сайте «Войти через Telegram» или «Войти через Max».
-2. Бэкенд генерирует временный `auth_token` (срок жизни — 5 минут) и открывает диплинк на бота или показывает 6-значный код.
-3. Бот получает токен, связывает `messenger_user_id` с `auth_token` и отправляет защищённый запрос `POST /api/auth/confirm` на бэкенд.
-4. Сайт через polling / WebSocket фиксирует подтверждение и выдаёт пользователю JWT-сессию. При первом входе пользователь указывает ФИО, роль и учебную группу.
-
-### Хранение медиафайлов (фото и видео)
-
-- Бинарные файлы не сохраняются в базе данных.
-- При создании заявки файлы (до 5 фото JPG/PNG/WebP и 1 видео MP4/MOV до 50 МБ) сохраняются на диск локального сервера Debian, а в таблицу `attachments` записываются только относительные пути.
-- Отдачу файлов клиентам и ботам берёт на себя Nginx по маршруту `/uploads/...`.
-
----
-
-## 🛠️ Технологический стек
-
-| Слой | Технологии |
-|------|------------|
-| Frontend / PWA | Next.js (App Router), TypeScript, Tailwind CSS, Web App Manifest, Service Worker |
-| Backend API | Next.js Route Handlers (REST API, JSON), JWT |
-| База данных | PostgreSQL 16 (миграции, индексы, JSONB) |
-| Боты | Python 3.11+, aiogram, FastAPI, Uvicorn |
-| Локальный ИИ | Qwen 2.5 (7B / 14B Instruct), vLLM / Ollama |
-| Инфраструктура | Debian 12+, Docker, Docker Compose, Nginx, Certbot (Let's Encrypt), UFW |
+>  Сами файлы на диске, в БД только путь. Отдаёт Nginx через `/uploads/`.
 
 ---
 
-## 🔒 Безопасность и отказоустойчивость
+##  SQL для API endpoints
 
-- **Защита внутренних API:** Все запросы между ботами и Next.js подписываются заголовком `X-Internal-Api-Key`. Прямой доступ извне к портам PostgreSQL, ботов и сервера Qwen заблокирован фаерволом (`ufw`).
-- **Graceful Degradation (работа без ИИ):** Если GPU-сервер с Qwen временно недоступен или отвечает дольше 7 секунд, система автоматически пропускает шаг ИИ-анализа и отправляет заявку в штатном режиме — пользователи не сталкиваются с зависаниями.
-- **Резервное копирование:** На локальном сервере Debian настроен ежедневный автоматический бэкап базы данных (`pg_dump` по cron) и ротация логов контейнеров.
+### `POST /api/auth/init` — создать токен
+```sql
+INSERT INTO auth_tokens (token, provider, expires_at)
+VALUES ($1, $2, NOW() + INTERVAL '5 minutes')
+RETURNING id, token, expires_at;
+```
+
+### `POST /api/auth/confirm` — подтвердить токен (от бота)
+```sql
+-- Найти активный токен
+SELECT id, user_id FROM auth_tokens
+WHERE token = $1 AND status = 'pending' AND expires_at > NOW();
+
+-- Обновить статус
+UPDATE auth_tokens
+SET status = 'confirmed', messenger_user_id = $2, confirmed_at = NOW()
+WHERE token = $1
+RETURNING user_id;
+```
+
+### `GET /api/rooms` — все аудитории
+```sql
+SELECT r.*, COUNT(DISTINCT t.id) AS open_tickets_count
+FROM rooms r
+LEFT JOIN tickets t ON r.id = t.room_id AND t.status != 'resolved'
+GROUP BY r.id
+ORDER BY r.floor, r.number;
+```
+
+### `GET /api/rooms/:id` — аудитория + ПК
+```sql
+SELECT w.*, COUNT(DISTINCT tw.ticket_id) AS active_tickets
+FROM workstations w
+LEFT JOIN ticket_workstations tw ON w.id = tw.workstation_id
+LEFT JOIN tickets t ON tw.ticket_id = t.id AND t.status != 'resolved'
+WHERE w.room_id = $1
+GROUP BY w.id
+ORDER BY w.pos_y, w.pos_x;
+```
+
+### `GET /api/workstations/by-qr/:qr_token` — поиск по QR
+```sql
+SELECT w.*, r.number AS room_number, r.floor
+FROM workstations w JOIN rooms r ON w.room_id = r.id
+WHERE w.qr_token = $1;
+```
+
+### `POST /api/tickets` — создать заявку (в транзакции!)
+```sql
+-- 1. Заявка
+INSERT INTO tickets (author_id, room_id, description, priority, ai_summary, ai_advice_shown)
+VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING id;
+
+-- 2. Связь с ПК
+INSERT INTO ticket_workstations (ticket_id, workstation_id)
+VALUES ($1, $2), ($1, $3);
+
+-- 3. Вложения
+INSERT INTO attachments (ticket_id, file_url, file_type, file_size)
+VALUES ($1, $2, $3, $4);
+
+-- 4. Обновить статус ПК
+UPDATE workstations SET status = 'broken'
+WHERE id IN (SELECT workstation_id FROM ticket_workstations WHERE ticket_id = $1);
+
+-- 5. Пересчитать цвет аудитории
+UPDATE rooms SET status_color = CASE
+  WHEN (SELECT COUNT(*) FROM tickets WHERE room_id = $1 AND status != 'resolved' AND priority = 'critical') >= 3 THEN 'red'
+  WHEN (SELECT COUNT(*) FROM tickets WHERE room_id = $1 AND status != 'resolved') > 0 THEN 'yellow'
+  ELSE 'green'
+END WHERE id = $1;
+```
+
+### `PATCH /api/tickets/:id` — сменить статус
+```sql
+UPDATE tickets
+SET status = $1,
+    resolved_at = CASE WHEN $1 = 'resolved' THEN NOW() ELSE NULL END
+WHERE id = $2;
+
+-- Если resolved — вернуть ПК в 'ok' (если нет других открытых заявок)
+UPDATE workstations SET status = 'ok'
+WHERE id IN (SELECT workstation_id FROM ticket_workstations WHERE ticket_id = $2)
+AND NOT EXISTS (
+  SELECT 1 FROM ticket_workstations tw
+  JOIN tickets t ON tw.ticket_id = t.id
+  WHERE tw.workstation_id = workstations.id AND t.status != 'resolved' AND t.id != $2
+);
+```
+
+### `POST /api/ai/analyze-ticket` — specs для ИИ
+```sql
+SELECT w.id, w.label, w.specs, r.number AS room_number
+FROM workstations w JOIN rooms r ON w.room_id = r.id
+WHERE w.id = ANY($1);  -- массив workstation_ids
+```
+
+---
+
+##  Форматы JSON
+
+### `rooms.svg_coords`
+```json
+{ "points": [[0,0], [200,0], [200,150], [0,150]] }
+```
+
+
+
+---
+
+## 🧪 Тестовые данные
+
+После запуска БД уже есть:
+
+**Пользователи:**
+| id | name | role | telegram_id |
+|----|------|------|-------------|
+| 1 | Иван Петров | student | 123456789 |
+| 2 | Алексей Смирнов | student | 234567890 |
+| 3 | Мария Иванова | teacher | 345678901 |
+| 4 | Дмитрий Козлов | admin | 456789012 |
+
+**Аудитории:** 301 (3 этаж), 302 (3 этаж), 405 (4 этаж)
+
+**ПК:** 12 штук в аудитории 301 (PC-01 ... PC-12)
+
+**Тестовая заявка:** ticket_id=1, автор=Иван, аудитория=301, ПК=PC-04, описание="Не включается монитор"
+
+---
+
+## 🔍 Индексы (уже созданы)
+
+- `users.telegram_id`, `users.max_id` — UNIQUE
+- `auth_tokens.token` — UNIQUE
+- `workstations.qr_token` — UNIQUE
+- `workstations.specs` — GIN (для JSONB)
+- `tickets.room_id`, `tickets.status`, `tickets.created_at`
+
+---
+
+## ⚠️ Важно
+
+1. **Транзакции** при создании заявки — обязательно (5 запросов должны выполниться атомарно)
+2. **Цвет аудитории** пересчитывается вручную после каждого изменения заявки
+3. **Каскады:** удаление `room` → удаляются `workstations` и `tickets`; удаление `ticket` → удаляются `attachments`
+
