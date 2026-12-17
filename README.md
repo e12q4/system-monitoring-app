@@ -17,12 +17,12 @@ Copy-Item .env.example .env
 
 ### 4. Запуск БД и применение миграций
 ```
-.\setup.ps1
+powershell -ExecutionPolicy Bypass -File .\setup.ps1
 ```
 
 ### 5. Запуск backend
 ```
-.\start.ps1
+powershell -ExecutionPolicy Bypass -File .\start.ps1
 ```
 
 ### Проверка 
