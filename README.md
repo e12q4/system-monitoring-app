@@ -1,3 +1,27 @@
+##  Структура проекта
+```text
+├── app/
+│   ├── main.py               # Точка входа, регистрация роутеров
+│   ├── config.py             # Настройки из .env
+│   ├── database.py           # Асинхронное подключение к БД
+│   ├── models/               # SQLAlchemy модели (схема БД)
+│   ├── schemas/              # Pydantic схемы для валидации JSON
+│   ├── routers/              # API эндпоинты (auth, rooms, tickets)
+│   └── middleware/           # Проверка X-Internal-Api-Key
+├── migrations/               # SQL-скрипты создания таблиц
+├── seeds/                    # SQL-скрипты тестовых данных
+├── uploads/                  # Директория для загруженных фото/видео
+├── Dockerfile                # Образ для деплоя на сервер
+├── setup.ps1                # для быстрого старта
+├── start.ps1                # для быстрого старта
+└── docker-compose.yml        # Локальный запуск БД + сервиса
+```
+- **Язык**: Python 3.11+
+- **Фреймворк**: FastAPI + Uvicorn (асинхронный)
+- **База данных**: PostgreSQL 16 + SQLAlchemy (Async) + Alembic/чистые SQL миграции
+- **Валидация**: Pydantic v2
+- **Контейнеризация**: Docker, Docker Compose
+- 
 ### 1. Клонирование
 ```
 git clone -b feature/backend-api https://github.com/e12q4/system-monitoring-app.git
