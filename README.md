@@ -1,4 +1,4 @@
-# 🔌 Подключение к базе данных
+#  Подключение к базе данных
 
 ## Connection String
 
@@ -35,7 +35,7 @@ DATABASE_URL=postgresql://academy:secret@db:5432/academy_support
 
 ---
 
-## 🏷 ENUM типы
+## ENUM типы
 
 ```typescript
 type UserRole = 'student' | 'teacher' | 'admin';
@@ -227,7 +227,7 @@ WHERE w.id = ANY($1);  -- массив workstation_ids
 
 ---
 
-## 🧪 Тестовые данные
+##  Тестовые данные
 
 После запуска БД уже есть:
 
@@ -247,7 +247,7 @@ WHERE w.id = ANY($1);  -- массив workstation_ids
 
 ---
 
-## 🔍 Индексы (уже созданы)
+##  Индексы (уже созданы)
 
 - `users.telegram_id`, `users.max_id` — UNIQUE
 - `auth_tokens.token` — UNIQUE
@@ -257,7 +257,7 @@ WHERE w.id = ANY($1);  -- массив workstation_ids
 
 ---
 
-## ⚠️ Важно
+##  Важно
 
 1. **Транзакции** при создании заявки — обязательно (5 запросов должны выполниться атомарно)
 2. **Цвет аудитории** пересчитывается вручную после каждого изменения заявки
