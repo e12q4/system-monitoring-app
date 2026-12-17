@@ -25,29 +25,36 @@ Copy-Item .env.example .env
 .\start.ps1
 ```
 
-#№№ Проверка
-Открой в браузере: http://localhost:8000/docs
-Должна открыться Swagger-документация. В базе уже есть тестовые данные:
-4 пользователя
-3 аудитории
-12 ПК
+### Проверка 
+
+Открой в браузере: http://localhost:8000/docs <br>
+Должна открыться Swagger-документация. В базе уже есть тестовые данные: <br>
+4 пользователя <br>
+3 аудитории <br>
+12 ПК <br>
+
 
 #### Быстрый тест
-В Swagger найди GET /api/workstations/by-qr/{qr_token}
-Введи: qr_room301_pc01
-Нажми Execute → должен вернуться JSON с данными ПК
+
+В Swagger найди GET /api/workstations/by-qr/{qr_token} <br>
+Введи: qr_room301_pc01 <br>
+Нажми Execute → должен вернуться JSON с данными ПК <br>
+
+
 #### Остановка
-Backend: Ctrl+C в терминале
-База данных: docker compose down
-Полная очистка (с удалением данных): docker compose down -v
+
+Backend: Ctrl+C в терминале<br>
+База данных: docker compose down<br>
+Полная очистка (с удалением данных): docker compose down -v<br>
+
 #### Если что-то пошло не так
-Проблема
--Решение
-No module named 'greenlet'
--pip install greenlet "sqlalchemy[asyncio]"
-relation "users" does not exist
--Запусти .\setup.ps1 заново
-Порт 8000 занят
--Останови другой процесс или измени порт в команде запуска
-Docker не запускается
--Убедись, что Docker Desktop запущен
+Проблема<br>
+-Решение<br>
+No module named 'greenlet'<br>
+-pip install greenlet "sqlalchemy[asyncio]"<br>
+relation "users" does not exist<br>
+-Запусти .\setup.ps1 заново<br>
+Порт 8000 занят<br>
+-Останови другой процесс или измени порт в команде запуска<br>
+Docker не запускается<br>
+-Убедись, что Docker Desktop запущен<br>
