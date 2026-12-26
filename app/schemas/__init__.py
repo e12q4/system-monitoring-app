@@ -6,11 +6,7 @@ from app.schemas.ticket import (
     TicketDetailed, TicketListResponse
 )
 from app.schemas.attachment import AttachmentResponse
-from app.schemas.auth import (
-    AuthTokenInit, AuthTokenResponse,
-    AuthConfirmRequest, AuthConfirmResponse,
-    NotifyRequest
-)
+from app.schemas.auth import AuthTokenInit, AuthTokenResponse
 
 __all__ = [
     "UserResponse", "UserCreate",
@@ -18,6 +14,5 @@ __all__ = [
     "WorkstationResponse", "WorkstationCreate", "WorkstationWithRoom",
     "TicketResponse", "TicketCreate", "TicketUpdate", "TicketDetailed", "TicketListResponse",
     "AttachmentResponse",
-    "AuthTokenInit", "AuthTokenResponse", "AuthConfirmRequest", "AuthConfirmResponse",
-    "NotifyRequest",
+    "AuthTokenInit", "AuthTokenResponse",
 ]
